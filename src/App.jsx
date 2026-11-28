@@ -63,7 +63,7 @@ export default function App() {
   const isDashboardPath = currentPath === "/dashboard"
     || currentPath.startsWith("/dashboard/");
   const isAuthRoute = currentPath === "/connexion" || currentPath === "/inscription";
-  const isPublicRoute = ["/", "/entraide", "/ecoute", "/infos-utiles"].includes(currentPath);
+  const isPublicRoute = ["/", "/entraide", "/services", "/ecoute", "/infos-utiles"].includes(currentPath);
 
   const navigate = useCallback((nextPath, replace = false) => {
     if (window.location.pathname !== nextPath) {

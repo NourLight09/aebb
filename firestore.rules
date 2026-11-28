@@ -609,5 +609,86 @@ service cloud.firestore {
         && resource.data.userId == request.auth.uid
         && !existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/mes_inscriptions/$(entryId));
     }
+
+    match /services/{serviceId} {
+      allow read: if resource.data.statut == 'actif'
+        || (signedIn()
+          && (resource.data.userId == request.auth.uid || isCommission()));
+
+      allow create: if signedIn()
+        && accountRole(request.auth.uid) in ['etudiant', 'commission', 'admin']
+        && request.resource.data.keys().hasOnly([
+          'nom', 'accroche', 'description', 'tarifs', 'userId',
+          'nomPrestataire', 'telephone', 'couvertureUrl', 'couvertureId',
+          'galerie', 'galerieIds', 'statut', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.nom is string
+        && request.resource.data.nom.size() > 0
+        && request.resource.data.nom.size() <= 100
+        && request.resource.data.accroche is string
+        && request.resource.data.accroche.size() > 0
+        && request.resource.data.accroche.size() <= 180
+        && request.resource.data.description is string
+        && request.resource.data.description.size() > 0
+        && request.resource.data.description.size() <= 2000
+        && request.resource.data.tarifs is string
+        && request.resource.data.tarifs.size() <= 1000
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.nomPrestataire
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.prenom
+            + ' '
+            + get(/databases/$(database)/documents/users/$(request.auth.uid)).data.nom
+        && request.resource.data.telephone
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.telephone
+        && request.resource.data.couvertureUrl is string
+        && request.resource.data.couvertureId is string
+        && request.resource.data.couvertureId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && request.resource.data.galerie is list
+        && request.resource.data.galerie.size() <= 6
+        && request.resource.data.galerieIds is list
+        && request.resource.data.galerieIds.size() == request.resource.data.galerie.size()
+        && request.resource.data.statut == 'en_attente'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isCommission()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut'])
+          && request.resource.data.statut == 'actif'
+        || (signedIn()
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'nom', 'accroche', 'description', 'tarifs', 'nomPrestataire',
+            'telephone', 'couvertureUrl', 'couvertureId', 'galerie',
+            'galerieIds', 'statut', 'updatedAt'
+          ])
+          && request.resource.data.nom is string
+          && request.resource.data.nom.size() > 0
+          && request.resource.data.nom.size() <= 100
+          && request.resource.data.accroche is string
+          && request.resource.data.accroche.size() > 0
+          && request.resource.data.accroche.size() <= 180
+          && request.resource.data.description is string
+          && request.resource.data.description.size() > 0
+          && request.resource.data.description.size() <= 2000
+          && request.resource.data.tarifs is string
+          && request.resource.data.tarifs.size() <= 1000
+          && request.resource.data.nomPrestataire
+            == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.prenom
+              + ' '
+              + get(/databases/$(database)/documents/users/$(request.auth.uid)).data.nom
+          && request.resource.data.telephone
+            == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.telephone
+          && request.resource.data.galerie is list
+          && request.resource.data.galerie.size() <= 6
+          && request.resource.data.galerieIds is list
+          && request.resource.data.galerieIds.size() == request.resource.data.galerie.size()
+          && request.resource.data.statut == 'en_attente'
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time);
+
+      allow delete: if isCommission()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+    }
   }
 }

@@ -24,7 +24,7 @@ export default async function handler(request, response) {
   }
 
   const { eventType, documentId, messageId } = request.body || {};
-  if (!["new-announcement", "new-message", "new-user"].includes(eventType)
+  if (!["new-announcement", "new-service", "new-message", "new-user"].includes(eventType)
     || typeof documentId !== "string"
     || !/^[A-Za-z0-9_-]{1,128}$/.test(documentId)
     || (eventType === "new-message"
@@ -55,6 +55,8 @@ export default async function handler(request, response) {
         && !["etudiant", "commission", "admin"].includes(role))
       || (eventType === "new-announcement"
         && !["etudiant", "commission", "admin"].includes(role))
+      || (eventType === "new-service"
+        && !["etudiant", "commission", "admin"].includes(role))
       || (eventType === "new-user"
         && (documentId !== uid || !isRecent(profile)))) {
       throw apiError(403, "Ce compte n’est pas autorisé à déclencher cette notification.");
@@ -79,6 +81,13 @@ export default async function handler(request, response) {
         || !isRecent(announcement)) {
         throw apiError(403, "Cette annonce ne peut pas déclencher de notification.");
       }
+    } else if (eventType === "new-service") {
+      const service = await readFirestoreDocument(projectId, `services/${documentId}`, idToken);
+      if (field(service, "userId") !== uid
+        || field(service, "statut") !== "en_attente"
+        || !isRecent(service)) {
+        throw apiError(403, "Ce service ne peut pas déclencher de notification.");
+      }
     } else {
       const chat = await readFirestoreDocument(projectId, `chats/${documentId}`, idToken);
       const message = await readFirestoreDocument(
@@ -99,12 +108,16 @@ export default async function handler(request, response) {
       ? "AEBB — annonce à valider"
       : eventType === "new-message"
         ? "AEBB — nouveau message anonyme"
-        : "AEBB — nouvel utilisateur";
+        : eventType === "new-service"
+          ? "AEBB — service étudiant à valider"
+          : "AEBB — nouvel utilisateur";
     const dashboardPath = eventType === "new-announcement"
       ? "/dashboard/entraide"
       : eventType === "new-message"
         ? "/dashboard/messagerie"
-        : "/dashboard/membres";
+        : eventType === "new-service"
+          ? "/dashboard/services"
+          : "/dashboard/membres";
     const portalBaseUrl = process.env.AEBB_PORTAL_URL
       || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
     const portalLink = portalBaseUrl
@@ -114,7 +127,9 @@ export default async function handler(request, response) {
       ? "Une nouvelle annonce (don ou demande) attend la validation d’un membre habilité."
       : eventType === "new-message"
         ? "Un membre a envoyé un nouveau message anonyme à la commission."
-        : "Un nouveau compte vient d’être créé sur le portail AEBB.";
+        : eventType === "new-service"
+          ? "Un nouveau service étudiant attend la validation de l’équipe AEBB."
+          : "Un nouveau compte vient d’être créé sur le portail AEBB.";
     const emailResponse = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
       method: "POST",
       headers: {

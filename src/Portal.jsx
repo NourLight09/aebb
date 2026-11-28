@@ -70,6 +70,7 @@ function isChatUnread(chat, isPrivileged, userId) {
 const tabs = [
   { id: "accueil", label: "Accueil", icon: "⌂" },
   { id: "entraide", label: "Entraide", icon: "♡" },
+  { id: "services", label: "Services étudiants", icon: "✦" },
   { id: "ecoute", label: "Écoute", icon: "◌" },
   { id: "messagerie", label: "Messagerie", icon: "✉" },
   { id: "espace", label: "Mon espace", icon: "▣" },
@@ -481,6 +482,78 @@ function AnnouncementDetailsDialog({
   );
 }
 
+function ServiceDetailsDialog({ service, onClose }) {
+  useEffect(() => {
+    if (!service) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [service, onClose]);
+
+  if (!service) return null;
+
+  const telephone = phoneToTelephone(service.telephone);
+  const whatsapp = phoneToWhatsApp(service.telephone);
+  const gallery = Array.isArray(service.galerie) ? service.galerie : [];
+
+  return (
+    <div
+      className="announcement-dialog-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        aria-labelledby="service-dialog-title"
+        aria-modal="true"
+        className="announcement-dialog service-dialog"
+        role="dialog"
+      >
+        <button aria-label="Fermer les détails" className="announcement-dialog-close" onClick={onClose} type="button">×</button>
+        <span className="category-pill">Service étudiant</span>
+        <h2 id="service-dialog-title">{service.nom}</h2>
+        {service.couvertureUrl && (
+          <div className="service-detail-cover">
+            <img alt={`Couverture : ${service.nom}`} src={service.couvertureUrl} />
+          </div>
+        )}
+        <p className="service-tagline">{service.accroche}</p>
+        <p className="announcement-description">{service.description}</p>
+        {service.tarifs && (
+          <div className="service-pricing">
+            <strong>Tarifs / informations pratiques</strong>
+            <p>{service.tarifs}</p>
+          </div>
+        )}
+        {gallery.length > 0 && (
+          <section className="service-gallery-section">
+            <h3>Quelques réalisations</h3>
+            <div className="service-gallery">
+              {gallery.map((image, index) => (
+                <img alt={`${service.nom} · réalisation ${index + 1}`} key={service.galerieIds?.[index] || image} loading="lazy" src={image} />
+              ))}
+            </div>
+          </section>
+        )}
+        <div className="announcement-dialog-author">
+          <span>Proposé par</span>
+          <strong>{service.nomPrestataire}</strong>
+        </div>
+        <div className="announcement-dialog-contact">
+          <strong>Contacter {service.nomPrestataire}</strong>
+          <span>{service.telephone}</span>
+          <div className="card-actions">
+            {telephone && <a className="button button-small button-secondary" href={telephone}>Appeler</a>}
+            {whatsapp && <a className="button button-small button-primary" href={whatsapp} rel="noreferrer" target="_blank">Écrire sur WhatsApp</a>}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function AnnouncementResolutionDialog({
   item,
   isBackfill,
@@ -717,8 +790,10 @@ export function PublicPortal({
   onSignup,
 }) {
   const [announcements, setAnnouncements] = useState([]);
+  const [services, setServices] = useState([]);
   const [myAnnouncementIds, setMyAnnouncementIds] = useState([]);
   const [selectedAnnouncement, setSelectedAnnouncement] = useState(null);
+  const [selectedService, setSelectedService] = useState(null);
   const [demoAnnouncementRecords, setDemoAnnouncementRecords] = useState([]);
   const [commissionProfiles, setCommissionProfiles] = useState([]);
   const [demoCommissionRecords, setDemoCommissionRecords] = useState([]);
@@ -748,16 +823,21 @@ export function PublicPortal({
         query(collection(db, "annonces"), where("statut", "in", ["actif", "resolu"])),
         setAnnouncements,
       ],
-      [collection(db, "demo_annonces"), setDemoAnnouncementRecords],
-      [collection(db, "commission_public"), setCommissionProfiles],
-      [collection(db, "demo_commission_public"), setDemoCommissionRecords],
-    ].map(([reference, setItems], index) =>
+      [
+        query(collection(db, "services"), where("statut", "==", "actif")),
+        setServices,
+        false,
+      ],
+      [collection(db, "demo_annonces"), setDemoAnnouncementRecords, true],
+      [collection(db, "commission_public"), setCommissionProfiles, false],
+      [collection(db, "demo_commission_public"), setDemoCommissionRecords, true],
+    ].map(([reference, setItems, isDemo]) =>
       onSnapshot(
         reference,
         (snapshot) => {
           setItems(snapshot.docs.map((item) => ({
             id: item.id,
-            ...(index === 1 || index === 3 ? { demo: true } : {}),
+            ...(isDemo ? { demo: true } : {}),
             ...item.data(),
           })));
         },
@@ -835,6 +915,25 @@ export function PublicPortal({
     );
   }
 
+  function renderServiceCard(service) {
+    return (
+      <article className="service-card" key={service.id}>
+        <div className="service-card-cover">
+          {service.couvertureUrl && <img alt={`Couverture : ${service.nom}`} loading="lazy" src={service.couvertureUrl} />}
+        </div>
+        <div className="service-card-content">
+          <span className="category-pill">Service étudiant</span>
+          <h3>{service.nom}</h3>
+          <p className="service-tagline">{service.accroche}</p>
+          <div className="announcement-meta"><span>{service.nomPrestataire}</span></div>
+          <button className="text-button announcement-details-button" onClick={() => setSelectedService(service)} type="button">
+            Découvrir le service →
+          </button>
+        </div>
+      </article>
+    );
+  }
+
   function navigateLink(destination) {
     return (event) => {
       event.preventDefault();
@@ -876,6 +975,7 @@ export function PublicPortal({
       <nav className="public-nav" aria-label="Navigation publique">
         <a aria-current={page === "/" ? "page" : undefined} className={page === "/" ? "active" : ""} href="/" onClick={navigateLink("/")}>Accueil</a>
         <a aria-current={page === "/entraide" ? "page" : undefined} className={page === "/entraide" ? "active" : ""} href="/entraide" onClick={navigateLink("/entraide")}>Dons & demandes</a>
+        <a aria-current={page === "/services" ? "page" : undefined} className={page === "/services" ? "active" : ""} href="/services" onClick={navigateLink("/services")}>Services</a>
         <a aria-current={page === "/ecoute" ? "page" : undefined} className={page === "/ecoute" ? "active" : ""} href="/ecoute" onClick={navigateLink("/ecoute")}>La commission</a>
         <a aria-current={page === "/infos-utiles" ? "page" : undefined} className={page === "/infos-utiles" ? "active" : ""} href="/infos-utiles" onClick={navigateLink("/infos-utiles")}>Infos utiles</a>
       </nav>
@@ -891,6 +991,19 @@ export function PublicPortal({
             <article><span aria-hidden="true">◌</span><h2>Écoute</h2><p>Une commission disponible pour accompagner chacun avec bienveillance.</p></article>
             <article><span aria-hidden="true">⌕</span><h2>Confidentialité</h2><p>Les données personnelles et l’annuaire restent protégés.</p></article>
           </div>
+          <section className="public-section public-listing">
+            <PanelHeading
+              eyebrow="Talents étudiants"
+              title="Services proposés par la communauté"
+              description="Coiffure, couture, cuisine, crochet et autres savoir-faire."
+              action={<a className="text-button" href="/services" onClick={navigateLink("/services")}>Tout voir →</a>}
+            />
+            {services.length ? (
+              <div className="service-grid">{services.slice(0, 3).map(renderServiceCard)}</div>
+            ) : (
+              <EmptyState title="Les services arrivent bientôt" text="Les propositions apparaîtront ici après validation par l’équipe AEBB." />
+            )}
+          </section>
           <section className="public-section public-listing">
             <PanelHeading
               eyebrow="Consultation libre"
@@ -943,6 +1056,23 @@ export function PublicPortal({
             </div>
           ) : (
             <EmptyState title="Aucune annonce pour le moment" text="Revenez bientôt ou créez un compte pour lancer un premier échange." />
+          )}
+        </section>
+      )}
+
+      {page === "/services" && (
+        <section className="public-section public-listing public-route-content">
+          <PanelHeading
+            eyebrow="Talents étudiants · Besançon"
+            title="Services proposés par les étudiants"
+            description="Découvrez les savoir-faire de la communauté : coiffure, couture, crochet, cuisine et bien d’autres."
+            action={<button className="button button-small button-primary" onClick={isAuthenticated ? () => onNavigate("/dashboard/services") : onSignup} type="button">Proposer un service</button>}
+          />
+          {error && <FormError>{error}</FormError>}
+          {services.length ? (
+            <div className="service-grid">{services.map(renderServiceCard)}</div>
+          ) : (
+            <EmptyState title="Aucun service publié pour le moment" text="Les services proposés par les étudiants apparaîtront après validation." />
           )}
         </section>
       )}
@@ -1017,6 +1147,7 @@ export function PublicPortal({
         onClose={() => setSelectedAnnouncement(null)}
         onNavigate={onNavigate}
       />
+      <ServiceDetailsDialog service={selectedService} onClose={() => setSelectedService(null)} />
       <footer className="portal-footer">
         <span>AEBB · Besançon</span>
         <span>Consultation libre · Participation avec compte.</span>
@@ -1044,12 +1175,17 @@ export default function Portal({
     : route.replace(/^\/dashboard\//, "");
   const activeTab = tabs.some((tab) => tab.id === routeTab) ? routeTab : "accueil";
   const [announcements, setAnnouncements] = useState([]);
+  const [serviceRecords, setServiceRecords] = useState([]);
+  const [ownedServiceRecords, setOwnedServiceRecords] = useState([]);
+  const [servicesLoading, setServicesLoading] = useState(true);
+  const [servicesError, setServicesError] = useState("");
   const [ownedAnnouncements, setOwnedAnnouncements] = useState([]);
   const [demoAnnouncementRecords, setDemoAnnouncementRecords] = useState([]);
   const [myAnnouncementIds, setMyAnnouncementIds] = useState([]);
   const [announcementsLoading, setAnnouncementsLoading] = useState(true);
   const [announcementsError, setAnnouncementsError] = useState("");
   const [selectedAnnouncement, setSelectedAnnouncement] = useState(null);
+  const [selectedService, setSelectedService] = useState(null);
   const [resolutionItem, setResolutionItem] = useState(null);
   const [resolutionPerson, setResolutionPerson] = useState("");
   const [memberForm, setMemberForm] = useState({
@@ -1096,6 +1232,13 @@ export default function Portal({
   const [announcementImagePreview, setAnnouncementImagePreview] = useState("");
   const [announcementImageError, setAnnouncementImageError] = useState("");
   const announcementImageInput = useRef(null);
+  const [serviceCoverFile, setServiceCoverFile] = useState(null);
+  const [serviceCoverPreview, setServiceCoverPreview] = useState("");
+  const [serviceGalleryFiles, setServiceGalleryFiles] = useState([]);
+  const [serviceGalleryPreviews, setServiceGalleryPreviews] = useState([]);
+  const [serviceImageError, setServiceImageError] = useState("");
+  const serviceCoverInput = useRef(null);
+  const serviceGalleryInput = useRef(null);
   const [commissionPhotoFile, setCommissionPhotoFile] = useState(null);
   const [commissionPhotoPreview, setCommissionPhotoPreview] = useState("");
   const [commissionPhotoError, setCommissionPhotoError] = useState("");
@@ -1125,6 +1268,12 @@ export default function Portal({
     details: "",
     disponible: true,
   });
+  const [serviceForm, setServiceForm] = useState({
+    nom: "",
+    accroche: "",
+    description: "",
+    tarifs: "",
+  });
   const readReceiptInFlight = useRef(new Set());
   const [messageDraft, setMessageDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1139,6 +1288,15 @@ export default function Portal({
   const allCommissionProfiles = [...commissionProfiles, ...demoCommissionProfiles]
     .sort((a, b) => (a.nom || "").localeCompare(b.nom || "", "fr"));
   const allDirectoryCategories = [...directoryCategories, ...customDirectoryCategories];
+  const serviceById = new Map(
+    [...ownedServiceRecords, ...serviceRecords].map((item) => [item.id, item]),
+  );
+  const allServices = [...serviceById.values()].sort(
+    (a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0),
+  );
+  const activeServices = allServices.filter((service) => service.statut === "actif");
+  const pendingServices = allServices.filter((service) => service.statut === "en_attente");
+  const myServices = allServices.filter((service) => service.userId === user.uid);
   const isPrivileged = ["commission", "admin"].includes(profile.role);
   const isAdmin = profile.role === "admin";
   const visibleTabs = tabs.filter(
@@ -1210,6 +1368,22 @@ export default function Portal({
   }, [commissionPhotoFile]);
 
   useEffect(() => {
+    if (!serviceCoverFile) {
+      setServiceCoverPreview("");
+      return undefined;
+    }
+    const previewUrl = URL.createObjectURL(serviceCoverFile);
+    setServiceCoverPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [serviceCoverFile]);
+
+  useEffect(() => {
+    const previews = serviceGalleryFiles.map((file) => URL.createObjectURL(file));
+    setServiceGalleryPreviews(previews);
+    return () => previews.forEach((url) => URL.revokeObjectURL(url));
+  }, [serviceGalleryFiles]);
+
+  useEffect(() => {
     const announcementsQuery = isPrivileged
       ? collection(db, "annonces")
       : query(collection(db, "annonces"), where("statut", "in", ["actif", "resolu"]));
@@ -1234,6 +1408,62 @@ export default function Portal({
     );
     return unsubscribe;
   }, [isPrivileged]);
+
+  useEffect(() => {
+    setServicesLoading(true);
+    setServicesError("");
+    if (isPrivileged) {
+      setOwnedServiceRecords([]);
+      return onSnapshot(
+        collection(db, "services"),
+        (snapshot) => {
+          setServiceRecords(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+          setServicesLoading(false);
+        },
+        (error) => {
+          setServicesError(errorText(error));
+          setServicesLoading(false);
+        },
+      );
+    }
+
+    setServiceRecords([]);
+    let activeLoaded = false;
+    let ownedLoaded = false;
+    const finishLoading = () => {
+      if (activeLoaded && ownedLoaded) setServicesLoading(false);
+    };
+    const unsubscribeActive = onSnapshot(
+      query(collection(db, "services"), where("statut", "==", "actif")),
+      (snapshot) => {
+        setServiceRecords(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+        activeLoaded = true;
+        finishLoading();
+      },
+      (error) => {
+        setServicesError(errorText(error));
+        activeLoaded = true;
+        finishLoading();
+      },
+    );
+    const unsubscribeOwned = onSnapshot(
+      query(collection(db, "services"), where("userId", "==", user.uid)),
+      (snapshot) => {
+        setOwnedServiceRecords(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+        ownedLoaded = true;
+        finishLoading();
+      },
+      (error) => {
+        setServicesError(errorText(error));
+        ownedLoaded = true;
+        finishLoading();
+      },
+    );
+    return () => {
+      unsubscribeActive();
+      unsubscribeOwned();
+    };
+  }, [isPrivileged, user.uid]);
 
   useEffect(() => {
     const unsubscribe = onSnapshot(
@@ -1665,6 +1895,170 @@ export default function Portal({
     const result = await response.json().catch(() => null);
     if (!response.ok || result?.sent !== true) {
       throw new Error(result?.error || "Le courriel de notification n’a pas pu être envoyé.");
+    }
+  }
+
+  function selectServiceCover(event) {
+    const file = event.currentTarget.files?.[0];
+    setServiceImageError("");
+    if (!file) {
+      setServiceCoverFile(null);
+      return;
+    }
+    const validationError = imageFileError(file);
+    if (validationError) {
+      setServiceCoverFile(null);
+      event.currentTarget.value = "";
+      setServiceImageError(validationError);
+      return;
+    }
+    setServiceCoverFile(file);
+  }
+
+  function selectServiceGallery(event) {
+    const files = Array.from(event.currentTarget.files || []);
+    setServiceImageError("");
+    if (files.length > 6) {
+      event.currentTarget.value = "";
+      setServiceImageError("Ajoutez au maximum 6 photos à la galerie.");
+      return;
+    }
+    const validationError = files.map(imageFileError).find(Boolean);
+    if (validationError) {
+      event.currentTarget.value = "";
+      setServiceImageError(validationError);
+      return;
+    }
+    setServiceGalleryFiles(files);
+  }
+
+  async function createService(event) {
+    event.preventDefault();
+    showActionMessage("");
+    if (!memberFullName(profile)) {
+      showActionMessage("Complétez votre prénom et votre nom dans Mon espace avant de proposer un service.", true);
+      return;
+    }
+    if (!serviceCoverFile) {
+      showActionMessage("Ajoutez une photo de couverture pour présenter votre service.", true);
+      return;
+    }
+    if (serviceGalleryFiles.length > 6) {
+      showActionMessage("La galerie peut contenir au maximum 6 photos.", true);
+      return;
+    }
+    if (serviceImageError) {
+      showActionMessage(serviceImageError, true);
+      return;
+    }
+
+    setBusy(true);
+    const uploadedAssetIds = [];
+    let serviceSaved = false;
+    const serviceRef = doc(collection(db, "services"));
+    try {
+      const coverId = doc(collection(db, "services")).id;
+      const coverUrl = await uploadCloudinaryImage(user, serviceCoverFile, "service", coverId);
+      uploadedAssetIds.push(coverId);
+      const gallery = [];
+      const galleryIds = [];
+      for (const file of serviceGalleryFiles) {
+        const imageId = doc(collection(db, "services")).id;
+        const url = await uploadCloudinaryImage(user, file, "service", imageId);
+        uploadedAssetIds.push(imageId);
+        gallery.push(url);
+        galleryIds.push(imageId);
+      }
+
+      await setDoc(serviceRef, {
+        nom: serviceForm.nom.trim(),
+        accroche: serviceForm.accroche.trim(),
+        description: serviceForm.description.trim(),
+        tarifs: serviceForm.tarifs.trim(),
+        userId: user.uid,
+        nomPrestataire: memberFullName(profile),
+        telephone: profile.telephone,
+        couvertureUrl: coverUrl,
+        couvertureId: coverId,
+        galerie: gallery,
+        galerieIds,
+        statut: "en_attente",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      serviceSaved = true;
+      setServiceForm({ nom: "", accroche: "", description: "", tarifs: "" });
+      setServiceCoverFile(null);
+      setServiceGalleryFiles([]);
+      if (serviceCoverInput.current) serviceCoverInput.current.value = "";
+      if (serviceGalleryInput.current) serviceGalleryInput.current.value = "";
+
+      try {
+        await notifyCommission("new-service", serviceRef.id);
+        showActionMessage("Votre service a été envoyé. Il sera affiché après validation par l’équipe AEBB.");
+      } catch (notificationError) {
+        showActionMessage(
+          `Votre service est enregistré, mais l’alerte par courriel n’a pas pu être envoyée : ${errorText(notificationError)}`,
+          true,
+        );
+      }
+    } catch (error) {
+      let message = errorText(error);
+      if (!serviceSaved) {
+        for (const assetId of uploadedAssetIds) {
+          try {
+            await deleteCloudinaryImage(user, "service", assetId);
+          } catch (cleanupError) {
+            message = `${message} Le nettoyage d’une image temporaire a aussi échoué : ${errorText(cleanupError)}`;
+          }
+        }
+      }
+      showActionMessage(message, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateServiceStatus(service, status) {
+    if (!isPrivileged || service.statut !== "en_attente" || status !== "actif") return;
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, "services", service.id), { statut: "actif" });
+      showActionMessage("Service validé et publié.");
+    } catch (error) {
+      showActionMessage(errorText(error), true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteService(service, allowModeration = false) {
+    const ownsService = service.userId === user.uid;
+    if (!ownsService && !(isPrivileged && allowModeration)) return;
+    const prompt = allowModeration
+      ? "Refuser et supprimer définitivement ce service ?"
+      : "Supprimer définitivement votre service ?";
+    if (!window.confirm(prompt)) return;
+    setBusy(true);
+    const imageIds = [
+      service.couvertureId,
+      ...(Array.isArray(service.galerieIds) ? service.galerieIds : []),
+    ].filter((assetId) => typeof assetId === "string" && assetId);
+    try {
+      for (const assetId of imageIds) {
+        await deleteCloudinaryImage(
+          user,
+          "service",
+          assetId,
+          ownsService ? {} : { ownerId: service.userId, serviceId: service.id },
+        );
+      }
+      await deleteDoc(doc(db, "services", service.id));
+      showActionMessage("Service supprimé.");
+    } catch (error) {
+      showActionMessage(errorText(error), true);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -2765,6 +3159,147 @@ export default function Portal({
     );
   }
 
+  function renderServiceCard(service) {
+    const ownsService = service.userId === user.uid;
+    return (
+      <article className="service-card" key={service.id}>
+        <button className="service-card-open" onClick={() => setSelectedService(service)} type="button">
+          <div className="service-card-cover">
+            {service.couvertureUrl && <img alt={`Couverture : ${service.nom}`} loading="lazy" src={service.couvertureUrl} />}
+          </div>
+          <div className="service-card-content">
+            <div className="announcement-topline">
+              <span className="category-pill">Service étudiant</span>
+              {service.statut !== "actif" && (
+                <span className={`status-pill ${service.statut}`}>
+                  {service.statut === "en_attente" ? "À valider" : service.statut}
+                </span>
+              )}
+            </div>
+            <h3>{service.nom}</h3>
+            <p className="service-tagline">{service.accroche}</p>
+            <div className="announcement-meta"><span>{service.nomPrestataire}</span></div>
+            <span className="text-button announcement-details-button">Voir les détails et la galerie →</span>
+          </div>
+        </button>
+        {isPrivileged && service.statut === "en_attente" && (
+          <div className="card-actions service-card-actions">
+            <button className="button button-small button-primary" disabled={busy} onClick={() => updateServiceStatus(service, "actif")} type="button">
+              Valider et publier
+            </button>
+            <button className="button button-small button-secondary danger-button" disabled={busy} onClick={() => deleteService(service, true)} type="button">
+              Refuser et supprimer
+            </button>
+          </div>
+        )}
+        {ownsService && (
+          <div className="card-actions service-card-actions">
+            <button className="text-button danger-button" disabled={busy} onClick={() => deleteService(service)} type="button">
+              Supprimer mon service
+            </button>
+          </div>
+        )}
+        {isPrivileged && !ownsService && service.statut === "actif" && (
+          <div className="card-actions service-card-actions">
+            <button className="text-button danger-button" disabled={busy} onClick={() => deleteService(service, true)} type="button">
+              Supprimer ce service
+            </button>
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  function renderServices() {
+    return (
+      <div className="page-content">
+        <PanelHeading
+          eyebrow="Talents étudiants · Besançon"
+          title="Services étudiants"
+          description="Présentez vos savoir-faire et découvrez les services proposés par la communauté."
+          action={<span className="count-pill">{activeServices.length} service(s) publié(s)</span>}
+        />
+        {isPrivileged && (
+          <section className="card space-section moderation-queue">
+            <div className="space-section-heading">
+              <div><h3>Services en attente de validation</h3><span className="muted">{pendingServices.length} à examiner</span></div>
+            </div>
+            {pendingServices.length ? (
+              <div className="service-grid">{pendingServices.map(renderServiceCard)}</div>
+            ) : (
+              <p className="muted">Aucun service à valider pour le moment.</p>
+            )}
+          </section>
+        )}
+        <section className="card form-card">
+          <h3>Proposer mon service</h3>
+          <p className="muted">Votre proposition et vos coordonnées seront examinées par l’équipe AEBB. Le service ne sera visible qu’après validation.</p>
+          <form className="portal-form service-form" onSubmit={createService}>
+            <label>
+              Nom du service
+              <input maxLength={100} onChange={(event) => setServiceForm({ ...serviceForm, nom: event.target.value })} placeholder="Ex. Coiffure à domicile" required value={serviceForm.nom} />
+            </label>
+            <label>
+              Phrase de présentation
+              <input maxLength={180} onChange={(event) => setServiceForm({ ...serviceForm, accroche: event.target.value })} placeholder="Ex. Tresses et coiffures protectrices, sur rendez-vous" required value={serviceForm.accroche} />
+              <small>Cette phrase apparaîtra sur la carte du service.</small>
+            </label>
+            <label>
+              Description détaillée
+              <textarea maxLength={2000} onChange={(event) => setServiceForm({ ...serviceForm, description: event.target.value })} placeholder="Présentez votre expérience, les prestations proposées et les modalités…" required rows={5} value={serviceForm.description} />
+            </label>
+            <label>
+              Tarifs et informations pratiques (facultatif)
+              <textarea maxLength={1000} onChange={(event) => setServiceForm({ ...serviceForm, tarifs: event.target.value })} placeholder="Ex. À partir de 15 €, matériel à préciser au moment du rendez-vous." rows={3} value={serviceForm.tarifs} />
+            </label>
+            <label className="image-upload-label">
+              Photo de couverture
+              <input accept="image/jpeg,image/png,image/webp" onChange={selectServiceCover} ref={serviceCoverInput} required type="file" />
+              <small>JPG, PNG ou WebP · 5 Mo maximum. Cette photo sera affichée publiquement après validation.</small>
+            </label>
+            {serviceCoverPreview && (
+              <div className="announcement-image-preview"><img alt="Aperçu de la couverture" src={serviceCoverPreview} /></div>
+            )}
+            <label className="image-upload-label">
+              Galerie de réalisations (facultatif)
+              <input accept="image/jpeg,image/png,image/webp" multiple onChange={selectServiceGallery} ref={serviceGalleryInput} type="file" />
+              <small>Jusqu’à 6 photos supplémentaires · 5 Mo par image.</small>
+            </label>
+            {serviceGalleryPreviews.length > 0 && (
+              <div className="service-gallery service-gallery-preview">
+                {serviceGalleryPreviews.map((url, index) => <img alt={`Aperçu de la réalisation ${index + 1}`} key={url} src={url} />)}
+              </div>
+            )}
+            {serviceImageError && <FormError>{serviceImageError}</FormError>}
+            <p className="muted">Publié sous le nom de {memberFullName(profile) || "votre profil"}. Votre numéro ({profile.telephone}) sera visible sur la fiche après validation.</p>
+            <FormError>{actionError}</FormError>
+            {actionNotice && <p className="success-message" role="status">{actionNotice}</p>}
+            <button className="button button-primary" disabled={busy} type="submit">{busy ? "Envoi en cours…" : "Envoyer pour validation"}</button>
+          </form>
+        </section>
+        <section className="space-section">
+          <div className="space-section-heading"><div><h3>Services publiés</h3><span className="muted">{activeServices.length} service(s)</span></div></div>
+          {servicesError && <FormError>{servicesError}</FormError>}
+          {servicesLoading ? (
+            <p className="muted">Chargement des services…</p>
+          ) : activeServices.length ? (
+            <div className="service-grid">{activeServices.map(renderServiceCard)}</div>
+          ) : (
+            <EmptyState title="Aucun service publié pour le moment" text="Les propositions apparaîtront ici après validation par l’équipe AEBB." />
+          )}
+        </section>
+        {!isPrivileged && myServices.some((service) => service.statut === "en_attente") && (
+          <section className="space-section">
+            <div className="space-section-heading"><div><h3>Mes propositions en attente</h3></div></div>
+            <div className="service-grid">
+              {myServices.filter((service) => service.statut === "en_attente").map(renderServiceCard)}
+            </div>
+          </section>
+        )}
+      </div>
+    );
+  }
+
   function renderEcoute() {
     const ownPublicProfile = commissionProfiles.find((item) => item.id === user.uid);
     return (
@@ -3442,12 +3977,15 @@ export default function Portal({
           <div className="space-section-heading">
             <div>
               <h3>À traiter</h3>
-              <p className="muted">Accès direct aux annonces à valider et à la boîte de réception anonyme.</p>
+              <p className="muted">Accès direct aux annonces et services à valider, et à la boîte de réception anonyme.</p>
             </div>
           </div>
           <div className="card-actions">
             <button className="button button-small button-primary" onClick={() => setActiveTab("entraide")} type="button">
               Annonces à valider ({pendingAnnouncements.length})
+            </button>
+            <button className="button button-small button-secondary" onClick={() => setActiveTab("services")} type="button">
+              Services à valider ({pendingServices.length})
             </button>
             <button className="button button-small button-secondary" onClick={() => setActiveTab("messagerie")} type="button">
               Ouvrir la messagerie ({chats.length})
@@ -3592,13 +4130,13 @@ export default function Portal({
       ? [
           { icon: "♙", count: members.length, label: "comptes", tab: "admin" },
           { icon: "♡", count: activeAnnouncements.length, label: "annonces actives", tab: "entraide" },
-          { icon: "◷", count: pendingAnnouncements.length, label: "annonces à valider", tab: "entraide" },
+          { icon: "◷", count: pendingAnnouncements.length + pendingServices.length, label: "annonces/services à valider", tab: "services" },
           { icon: "▣", count: chats.length, label: "conversations", tab: "messagerie" },
         ]
       : isPrivileged
         ? [
             { icon: "▣", count: chats.length, label: "conversations à suivre", tab: "messagerie" },
-            { icon: "◷", count: pendingAnnouncements.length, label: "annonces à valider", tab: "entraide" },
+            { icon: "◷", count: pendingAnnouncements.length + pendingServices.length, label: "annonces/services à valider", tab: "services" },
             { icon: "♙", count: members.length, label: "membres", tab: "membres" },
           ]
         : [
@@ -3615,6 +4153,7 @@ export default function Portal({
       ? [
           { label: "Gérer les rôles et catégories", tab: "admin" },
           { label: "Publier ou valider une annonce", tab: "entraide" },
+          { label: "Proposer ou valider un service", tab: "services" },
           { label: "Proposer mon aide", tab: "annuaire" },
           { label: "Mon espace étudiant", tab: "espace" },
           { label: "Créer ou modifier ma fiche commission", tab: "ecoute" },
@@ -3626,9 +4165,11 @@ export default function Portal({
             { label: "Consulter l’annuaire privé", tab: "annuaire" },
             { label: "Consulter les membres", tab: "membres" },
             { label: "Modérer les annonces", tab: "entraide" },
+            { label: "Proposer ou valider un service", tab: "services" },
           ]
         : [
             { label: "Publier une annonce", tab: "entraide" },
+            { label: "Proposer un service", tab: "services" },
             { label: "Proposer mon aide", tab: "annuaire" },
             { label: "Écrire anonymement à la commission", tab: "messagerie" },
           ];
@@ -3668,6 +4209,17 @@ export default function Portal({
             <EmptyState title="Le mur est calme pour le moment" text="Vous pouvez lancer la dynamique en publiant une annonce." />
           )}
         </section>
+        <section className="home-section">
+          <div className="space-section-heading">
+            <div><p className="eyebrow">Talents étudiants</p><h2>Services de la communauté</h2></div>
+            <button className="text-button" onClick={() => setActiveTab("services")} type="button">Découvrir →</button>
+          </div>
+          {activeServices.length ? (
+            <div className="service-grid">{activeServices.slice(0, 3).map(renderServiceCard)}</div>
+          ) : (
+            <EmptyState title="Les services arrivent bientôt" text="Découvrez ou proposez un savoir-faire dans l’espace Services." />
+          )}
+        </section>
         <section className="home-callout">
           <div>
             <p className="eyebrow">{isAdmin ? "Pilotage" : isPrivileged ? "Accompagnement" : "Besoin d’échanger ?"}</p>
@@ -3684,6 +4236,7 @@ export default function Portal({
 
   function renderContent() {
     if (activeTab === "entraide") return renderAnnouncements();
+    if (activeTab === "services") return renderServices();
     if (activeTab === "ecoute") return renderEcoute();
     if (activeTab === "messagerie") return renderMessages();
     if (activeTab === "espace") return renderMySpace();
@@ -3785,6 +4338,7 @@ export default function Portal({
             ].filter(Boolean).join(" ")
           : ""}
       />
+      <ServiceDetailsDialog service={selectedService} onClose={() => setSelectedService(null)} />
       <AnnouncementResolutionDialog
         busy={busy}
         error={actionError}

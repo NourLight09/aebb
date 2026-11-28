@@ -2,7 +2,7 @@
 
 Portail mobile-first en React, Vite, Tailwind CSS et Firebase. Il comprend
 l'inscription/connexion par numéro et mot de passe, les annonces d'entraide, la
-messagerie anonyme avec la commission, l'annuaire solidaire, les ressources d'urgence,
+présentation de services étudiants avec galerie, la messagerie anonyme avec la commission, l'annuaire solidaire, les ressources d'urgence,
 les règles Firestore et la gestion des rôles administrateur. Les visiteurs
 peuvent consulter séparément les annonces, les fiches publiques de la
 commission et les ressources utiles sans compte. Un compte est nécessaire pour
@@ -11,11 +11,19 @@ publier, gérer ses annonces ou démarrer une conversation anonyme avec la commi
 ## Pages du portail
 
 - `/` : accueil et aperçu des dernières annonces.
-- `/entraide`, `/ecoute` et `/infos-utiles` : pages publiques séparées, consultables sans compte.
+- `/entraide`, `/services`, `/ecoute` et `/infos-utiles` : pages publiques séparées, consultables sans compte.
 - `/connexion` et `/inscription` : accès et création de compte.
 - `/dashboard` : tableau de bord connecté avec sidebar et pages dédiées pour
-  l’entraide, l’écoute, la messagerie, l’espace personnel, l’annuaire, les
+  l’entraide, les services, l’écoute, la messagerie, l’espace personnel, l’annuaire, les
   ressources et l’administration selon le rôle.
+
+Dans **Services étudiants**, chaque membre peut proposer une activité avec une
+photo de couverture, une phrase de présentation, une description, des tarifs et
+jusqu'à six photos de réalisations. La proposition reste privée jusqu'à ce
+qu'un membre de la commission ou un administrateur la valide. Une notification
+par courriel est envoyée à la commission; une fois publié, le nom et le numéro
+de contact du prestataire sont visibles sur la fiche publique. Chaque membre
+peut supprimer ses propres services.
 
 Les membres de la commission renseignent leur nom, leur rôle, leur numéro de
 contact et téléversent leur portrait dans **Tableau de bord → Écoute**. Ces
@@ -92,10 +100,12 @@ d’environnement Vercel, renseignez :
 Les variables `VITE_FIREBASE_API_KEY` et `VITE_FIREBASE_PROJECT_ID` doivent
 également être configurées comme pour l’application. Ne préfixez jamais la clé
 privée EmailJS par `VITE_` et ne la commitez pas. Les courriels signalent une
-annonce à valider, un nouveau compte ou un nouveau message anonyme; ils ne
+annonce ou un service à valider, un nouveau compte ou un nouveau message anonyme; ils ne
 contiennent ni le texte du chat ni les coordonnées du nouveau membre. Aucun
 courriel n’est envoyé lorsqu’un
-étudiant ouvre simplement une conversation sans encore écrire. Chaque nouveau
+étudiant ouvre simplement une conversation sans encore écrire. Les propositions
+de services déclenchent également un courriel de validation, sans inclure les
+coordonnées du prestataire. Chaque nouveau
 fil est distinct; un seul courriel est envoyé à la commission, après le premier
 message étudiant de ce fil. Les messages suivants ne déclenchent pas d’autre
 courriel. Les quotas dépendent de l’offre EmailJS choisie. Les e-mails ne sont
@@ -172,8 +182,8 @@ Les annonces fictives affichent aussi des images d’exemple, avec leurs sources
 - Lampe — 14GTR, [CC0](https://commons.wikimedia.org/wiki/File:Table_lamp_by_Omega_Workshops.jpg).
 
 Les membres peuvent joindre une photo JPG, PNG ou WebP de 5 Mo maximum à leurs
-annonces et les membres habilités peuvent téléverser leur portrait de la même
-façon. Les nouvelles photos passent par des envois signés vers Cloudinary; aucun
+annonces et aux services (une couverture et jusqu'à six photos de galerie), et
+les membres habilités peuvent téléverser leur portrait de la même façon. Les nouvelles photos passent par des envois signés vers Cloudinary; aucun
 secret Cloudinary n'est envoyé au navigateur. Les photos sont visibles
 publiquement, y compris si une annonce est anonyme : ne téléversez aucune image
 contenant des informations personnelles que vous ne souhaitez pas rendre

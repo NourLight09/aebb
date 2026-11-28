@@ -73,19 +73,29 @@ export default async function handler(request, response) {
     assetId,
     ownerId,
     announcementId,
+    serviceId,
   } = request.body || {};
-  const hasModerationOwner = ownerId !== undefined || announcementId !== undefined;
+  const hasAnnouncementModeration = announcementId !== undefined;
+  const hasServiceModeration = serviceId !== undefined;
   if (!["sign-upload", "delete"].includes(action)
-    || !["announcement", "commission"].includes(purpose)
+    || !["announcement", "commission", "service"].includes(purpose)
     || typeof assetId !== "string"
     || !/^[A-Za-z0-9_-]{1,128}$/.test(assetId)
-    || (hasModerationOwner
+    || (ownerId !== undefined && !hasAnnouncementModeration && !hasServiceModeration)
+    || (hasAnnouncementModeration
       && (action !== "delete"
         || purpose !== "announcement"
         || typeof ownerId !== "string"
         || !/^[A-Za-z0-9_-]{1,128}$/.test(ownerId)
         || typeof announcementId !== "string"
-        || !/^[A-Za-z0-9_-]{1,128}$/.test(announcementId)))) {
+        || !/^[A-Za-z0-9_-]{1,128}$/.test(announcementId)))
+    || (hasServiceModeration
+      && (action !== "delete"
+        || purpose !== "service"
+        || typeof ownerId !== "string"
+        || !/^[A-Za-z0-9_-]{1,128}$/.test(ownerId)
+        || typeof serviceId !== "string"
+        || !/^[A-Za-z0-9_-]{1,128}$/.test(serviceId)))) {
     return response.status(400).json({ error: "Demande d’image invalide." });
   }
 
@@ -93,35 +103,59 @@ export default async function handler(request, response) {
     const uid = await verifyUser(idToken, firebaseApiKey);
     const user = await readFirestoreDocument(projectId, `users/${uid}`, idToken);
     const role = field(user, "role");
-    const hasPermission = purpose === "announcement"
-      ? ["etudiant", "commission", "admin"].includes(role)
-      : ["commission", "admin"].includes(role);
+    const hasPermission = purpose === "commission"
+      ? ["commission", "admin"].includes(role)
+      : ["etudiant", "commission", "admin"].includes(role);
     if (!hasPermission) {
       throw apiError(403, "Vous n’êtes pas autorisé à gérer cette image.");
     }
 
     let assetOwnerId = uid;
-    if (hasModerationOwner) {
+    if (hasAnnouncementModeration || hasServiceModeration) {
       if (!["commission", "admin"].includes(role)) {
-        throw apiError(403, "Seule la commission peut supprimer l’image d’une annonce d’un autre membre.");
+        throw apiError(403, "Seule la commission peut supprimer l’image d’un autre membre.");
       }
-      const [announcement, privateContact] = await Promise.all([
-        readFirestoreDocument(projectId, `annonces/${announcementId}`, idToken),
-        readFirestoreDocument(
-          projectId,
-          `annonces/${announcementId}/prive/contact`,
-          idToken,
-        ),
-      ]);
-      const savedImageId = field(announcement, "imageId") || announcementId;
-      const expectedPublicId = `aebb_announcement_${createHash("sha256")
-        .update(`${ownerId}:${assetId}`)
-        .digest("hex")}`;
-      if (!announcement
-        || field(privateContact, "auteurId") !== ownerId
-        || savedImageId !== assetId
-        || cloudinaryPublicIdFromUrl(field(announcement, "imageUrl")) !== expectedPublicId) {
-        throw apiError(403, "Cette image n’appartient pas à l’annonce à modérer.");
+      if (hasAnnouncementModeration) {
+        const [announcement, privateContact] = await Promise.all([
+          readFirestoreDocument(projectId, `annonces/${announcementId}`, idToken),
+          readFirestoreDocument(
+            projectId,
+            `annonces/${announcementId}/prive/contact`,
+            idToken,
+          ),
+        ]);
+        const savedImageId = field(announcement, "imageId") || announcementId;
+        const expectedPublicId = `aebb_announcement_${createHash("sha256")
+          .update(`${ownerId}:${assetId}`)
+          .digest("hex")}`;
+        if (!announcement
+          || field(privateContact, "auteurId") !== ownerId
+          || savedImageId !== assetId
+          || cloudinaryPublicIdFromUrl(field(announcement, "imageUrl")) !== expectedPublicId) {
+          throw apiError(403, "Cette image n’appartient pas à l’annonce à modérer.");
+        }
+      } else {
+        const service = await readFirestoreDocument(projectId, `services/${serviceId}`, idToken);
+        const galleryIds = service?.fields?.galerieIds?.arrayValue?.values?.map(
+          (imageId) => imageId.stringValue,
+        ) || [];
+        const serviceImageIds = [
+          field(service, "couvertureId"),
+          ...galleryIds,
+        ];
+        const galleryImageIndex = galleryIds.indexOf(assetId);
+        const imageUrl = assetId === field(service, "couvertureId")
+          ? field(service, "couvertureUrl")
+          : service?.fields?.galerie?.arrayValue?.values?.[galleryImageIndex]?.stringValue;
+        const expectedPublicId = `aebb_service_${createHash("sha256")
+          .update(`${ownerId}:${assetId}`)
+          .digest("hex")}`;
+        if (!service
+          || field(service, "userId") !== ownerId
+          || !serviceImageIds.includes(assetId)
+          || cloudinaryPublicIdFromUrl(imageUrl) !== expectedPublicId) {
+          throw apiError(403, "Cette image n’appartient pas au service à modérer.");
+        }
       }
       assetOwnerId = ownerId;
     }

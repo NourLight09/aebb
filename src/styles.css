@@ -2830,6 +2830,151 @@ body {
   background: #0c100d;
 }
 
+.service-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.service-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface-raised);
+}
+
+.service-card-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+}
+
+.service-card-open:hover h3,
+.service-card-open:focus-visible h3 {
+  color: #80d5a4;
+}
+
+.service-card-cover,
+.service-detail-cover {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #0c100d;
+}
+
+.service-card-cover img,
+.service-detail-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.service-card-content {
+  padding: 16px;
+}
+
+.service-card-content h3 {
+  margin: 12px 0 7px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.service-tagline {
+  margin: 0 0 12px;
+  color: var(--muted-ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.service-card .announcement-meta {
+  margin-top: 12px;
+}
+
+.service-card-actions {
+  padding: 0 16px 14px;
+}
+
+.service-form {
+  max-width: 700px;
+}
+
+.service-gallery-section {
+  margin-top: 24px;
+}
+
+.service-gallery-section h3 {
+  margin-bottom: 12px;
+}
+
+.service-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.service-gallery img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.service-pricing {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 3%);
+}
+
+.service-pricing p {
+  margin: 7px 0 0;
+  color: var(--muted-ink);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.service-dialog .service-detail-cover {
+  margin: 14px 0;
+  border-radius: 12px;
+}
+
+.service-dialog .service-tagline {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.service-gallery-preview {
+  grid-template-columns: repeat(3, minmax(0, 120px));
+}
+
+@media (max-width: 900px) {
+  .service-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .service-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .service-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .service-gallery-preview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 760px) {
   .public-carousel {
     height: min(72svh, 700px);

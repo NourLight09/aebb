@@ -102,11 +102,12 @@ export default async function handler(request, response) {
     }
 
     targetAuthUser = await auth.getUser(userId);
-    const [announcementContacts, directoryEntries, userChats, commissionProfile] =
+    const [announcementContacts, directoryEntries, userChats, userServices, commissionProfile] =
       await Promise.all([
         firestore.collectionGroup("contact").where("auteurId", "==", userId).get(),
         firestore.collection("annuaire_solidaire").where("userId", "==", userId).get(),
         firestore.collection("chats").where("etudiantId", "==", userId).get(),
+        firestore.collection("services").where("userId", "==", userId).get(),
         firestore.doc(`commission_public/${userId}`).get(),
       ]);
 
@@ -117,6 +118,14 @@ export default async function handler(request, response) {
     announcements.filter(Boolean).forEach((announcement) => {
       const publicId = cloudinaryPublicIdFromUrl(announcement.data()?.imageUrl);
       if (publicId) imagePublicIds.add(publicId);
+    });
+
+    userServices.docs.forEach((service) => {
+      const data = service.data();
+      [data.couvertureUrl, ...(Array.isArray(data.galerie) ? data.galerie : [])]
+        .map(cloudinaryPublicIdFromUrl)
+        .filter(Boolean)
+        .forEach((publicId) => imagePublicIds.add(publicId));
     });
 
     if (commissionProfile.exists) {
@@ -143,6 +152,7 @@ export default async function handler(request, response) {
       ...announcementRefs.map((ref) => firestore.recursiveDelete(ref)),
       ...directoryEntries.docs.map((entry) => firestore.recursiveDelete(entry.ref)),
       ...userChats.docs.map((chat) => firestore.recursiveDelete(chat.ref)),
+      ...userServices.docs.map((service) => firestore.recursiveDelete(service.ref)),
       ...(commissionProfile.exists
         ? [firestore.recursiveDelete(commissionProfile.ref)]
         : []),
