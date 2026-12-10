@@ -1,4 +1,4 @@
-const CACHE_NAME = "aebb-shell-v1";
+const CACHE_NAME = "aebb-shell-v2";
 const APP_SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -62,9 +62,19 @@ self.addEventListener("fetch", (event) => {
       const cachedResponse = await cache.match(request);
       if (cachedResponse) return cachedResponse;
 
-      const response = await fetch(request);
-      if (response.ok) await cache.put(request, response.clone());
-      return response;
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      } catch {
+        return new Response("Connexion indisponible. Réessayez lorsque vous êtes en ligne.", {
+          status: 503,
+          headers: {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/plain; charset=utf-8",
+          },
+        });
+      }
     })(),
   );
 });

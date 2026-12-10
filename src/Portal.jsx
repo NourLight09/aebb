@@ -1981,7 +1981,7 @@ export default function Portal({
         couvertureUrl: coverUrl,
         couvertureId: coverId,
         galerie: gallery,
-        galerieIds,
+        galerieIds: galleryIds,
         statut: "en_attente",
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
