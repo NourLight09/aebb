@@ -4439,6 +4439,16 @@ export default function Portal({
           <h1>Bonjour, {memberFullName(profile) || profile.pseudoAnonyme || "membre"}.</h1>
           <p>{dashboardDescription}</p>
         </section>
+        <section className="card atcho-entry-card">
+          <div>
+            <p className="eyebrow">Animation spéciale</p>
+            <h2>Atchô Night</h2>
+            <p>Inscris-toi, puis choisis un ruban pour découvrir ton numéro.</p>
+          </div>
+          <button className="button button-primary" onClick={() => setActiveTab("animation")} type="button">
+            Je veux participer
+          </button>
+        </section>
         <div className="quick-stats">
           {dashboardStats.map((stat) => (
             <button className="quick-stat" key={stat.label} onClick={() => setActiveTab(stat.tab)} type="button">

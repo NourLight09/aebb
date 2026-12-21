@@ -4637,6 +4637,29 @@ input[type="checkbox"] {
   gap: 20px;
 }
 
+.atcho-entry-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+  border-color: rgba(195, 141, 45, 0.45);
+  background: linear-gradient(115deg, rgba(195, 141, 45, 0.12), var(--surface) 66%);
+}
+
+.atcho-entry-card h2 {
+  margin: 0 0 6px;
+}
+
+.atcho-entry-card .eyebrow {
+  margin-bottom: 8px;
+}
+
+.atcho-entry-card p:last-child {
+  margin-bottom: 0;
+  color: var(--muted-ink);
+}
+
 .atcho-hero {
   position: relative;
   overflow: hidden;
@@ -4942,6 +4965,11 @@ input[type="checkbox"] {
 }
 
 @media (max-width: 650px) {
+  .atcho-entry-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .atcho-ribbons {
     gap: 8px;
   }
