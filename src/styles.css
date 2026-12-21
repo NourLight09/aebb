@@ -4660,6 +4660,32 @@ input[type="checkbox"] {
   color: var(--muted-ink);
 }
 
+.atcho-public-page {
+  display: grid;
+  gap: 20px;
+}
+
+.atcho-public-page .atcho-hero small {
+  display: block;
+  margin-top: 18px;
+  color: #e4dac2;
+}
+
+.public-event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.atcho-public-callout {
+  border-color: #675838;
+  border-left: 5px solid var(--benin-yellow);
+  background:
+    radial-gradient(ellipse at 90% 0%, rgba(252, 209, 22, 0.1), transparent 42%),
+    var(--surface);
+}
+
 .atcho-hero {
   position: relative;
   overflow: hidden;

@@ -58,12 +58,13 @@ export default function App() {
   const [signupNotice, setSignupNotice] = useState("");
   const [installPromptEvent, setInstallPromptEvent] = useState(null);
   const [isAppInstalled, setIsAppInstalled] = useState(false);
+  const [postAuthPath, setPostAuthPath] = useState("/dashboard");
   const currentPath = path.replace(/\/+$/, "") || "/";
   const mode = currentPath === "/inscription" ? "signup" : "login";
   const isDashboardPath = currentPath === "/dashboard"
     || currentPath.startsWith("/dashboard/");
   const isAuthRoute = currentPath === "/connexion" || currentPath === "/inscription";
-  const isPublicRoute = ["/", "/entraide", "/services", "/ecoute", "/infos-utiles"].includes(currentPath);
+  const isPublicRoute = ["/", "/atcho-night", "/entraide", "/services", "/ecoute", "/infos-utiles"].includes(currentPath);
 
   const navigate = useCallback((nextPath, replace = false) => {
     if (window.location.pathname !== nextPath) {
@@ -76,6 +77,16 @@ export default function App() {
     setPath(nextPath);
     window.scrollTo({ top: 0, behavior: "auto" });
   }, []);
+
+  function navigateToLogin(destination = "/dashboard") {
+    setPostAuthPath(destination);
+    navigate("/connexion");
+  }
+
+  function navigateToSignup(destination = "/dashboard") {
+    setPostAuthPath(destination);
+    navigate("/inscription");
+  }
 
   useEffect(() => {
     const handlePopState = () => setPath(window.location.pathname);
@@ -137,7 +148,9 @@ export default function App() {
     if (isDashboardPath && auth && !user) {
       navigate("/connexion", true);
     } else if (isAuthRoute && user && profile) {
-      navigate("/dashboard", true);
+      const destination = postAuthPath;
+      setPostAuthPath("/dashboard");
+      navigate(destination, true);
     } else if (!isDashboardPath && !isAuthRoute && !isPublicRoute) {
       navigate("/", true);
     } else if (
@@ -155,6 +168,7 @@ export default function App() {
     isDashboardPath,
     isPublicRoute,
     navigate,
+    postAuthPath,
     profile,
     user,
   ]);
@@ -324,8 +338,8 @@ export default function App() {
         canInstallApp={Boolean(installPromptEvent) && !isAppInstalled}
         onInstallApp={handleInstallApp}
         onNavigate={navigate}
-        onLogin={() => navigate("/connexion")}
-        onSignup={() => navigate("/inscription")}
+        onLogin={navigateToLogin}
+        onSignup={navigateToSignup}
       />
     );
   }

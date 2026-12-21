@@ -816,6 +816,9 @@ export function PublicPortal({
   const joinAction = isAuthenticated
     ? () => onNavigate("/dashboard")
     : onSignup;
+  const animationJoinAction = isAuthenticated
+    ? () => onNavigate("/dashboard/animation")
+    : () => onSignup("/dashboard/animation");
 
   useEffect(() => {
     if (!db) return undefined;
@@ -975,6 +978,7 @@ export function PublicPortal({
       </header>
       <nav className="public-nav" aria-label="Navigation publique">
         <a aria-current={page === "/" ? "page" : undefined} className={page === "/" ? "active" : ""} href="/" onClick={navigateLink("/")}>Accueil</a>
+        <a aria-current={page === "/atcho-night" ? "page" : undefined} className={page === "/atcho-night" ? "active" : ""} href="/atcho-night" onClick={navigateLink("/atcho-night")}>Atchô Night</a>
         <a aria-current={page === "/entraide" ? "page" : undefined} className={page === "/entraide" ? "active" : ""} href="/entraide" onClick={navigateLink("/entraide")}>Dons & demandes</a>
         <a aria-current={page === "/services" ? "page" : undefined} className={page === "/services" ? "active" : ""} href="/services" onClick={navigateLink("/services")}>Services</a>
         <a aria-current={page === "/ecoute" ? "page" : undefined} className={page === "/ecoute" ? "active" : ""} href="/ecoute" onClick={navigateLink("/ecoute")}>La commission</a>
@@ -987,6 +991,15 @@ export function PublicPortal({
             onExplore={() => navigateToSection("annonces")}
             onSignup={joinAction}
           />
+          <section className="public-callout atcho-public-callout">
+            <div>
+              <p className="eyebrow">Animation spéciale</p>
+              <h2>Atchô Night : choisis ton ruban et tente ta chance.</h2>
+            </div>
+            <button className="button button-primary" onClick={() => onNavigate("/atcho-night")} type="button">
+              Découvrir l’animation
+            </button>
+          </section>
           <div className="public-feature-row">
             <article><span aria-hidden="true">♡</span><h2>Entraide</h2><p>Objets, services et coups de main partagés entre étudiants.</p></article>
             <article><span aria-hidden="true">◌</span><h2>Écoute</h2><p>Une commission disponible pour accompagner chacun avec bienveillance.</p></article>
@@ -1040,6 +1053,32 @@ export function PublicPortal({
             </button>
           </section>
         </>
+      )}
+
+      {page === "/atcho-night" && (
+        <section className="public-section public-route-content atcho-public-page">
+          <div className="atcho-hero">
+            <p className="eyebrow">Une soirée · une surprise</p>
+            <h1>Atchô Night</h1>
+            <p>Inscris-toi à l’animation, choisis l’un des trois rubans et découvre ton numéro unique entre 1 et 100.</p>
+            <div className="public-event-actions">
+              <button className="button button-primary" onClick={animationJoinAction} type="button">
+                Je veux participer
+              </button>
+              {!isAuthenticated && (
+                <button className="public-outline-button" onClick={() => onLogin("/dashboard/animation")} type="button">
+                  J’ai déjà un compte
+                </button>
+              )}
+            </div>
+            <small>Une seule participation par compte. L’inscription nécessite un compte AEBB.</small>
+          </div>
+          <div className="public-feature-row">
+            <article><span aria-hidden="true">①</span><h2>Inscris-toi</h2><p>Connecte-toi ou crée un compte, puis confirme ta participation.</p></article>
+            <article><span aria-hidden="true">✦</span><h2>Choisis un ruban</h2><p>Trois rubans, chacun révélant un numéro encore disponible.</p></article>
+            <article><span aria-hidden="true">100</span><h2>Un numéro unique</h2><p>Chaque numéro de 1 à 100 ne peut être tiré qu’une seule fois.</p></article>
+          </div>
+        </section>
       )}
 
       {page === "/entraide" && (

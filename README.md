@@ -10,7 +10,8 @@ publier, gérer ses annonces ou démarrer une conversation anonyme avec la commi
 
 ## Pages du portail
 
-- `/` : accueil et aperçu des dernières annonces.
+- `/` : accueil et aperçu des dernières annonces, avec un accès à l’animation Atchô Night.
+- `/atcho-night` : page publique de présentation et d’inscription à l’animation.
 - `/entraide`, `/services`, `/ecoute` et `/infos-utiles` : pages publiques séparées, consultables sans compte.
 - `/connexion` et `/inscription` : accès et création de compte.
 - `/dashboard` : tableau de bord connecté avec sidebar et pages dédiées pour
@@ -25,15 +26,17 @@ par courriel est envoyée à la commission; une fois publié, le nom et le numé
 de contact du prestataire sont visibles sur la fiche publique. Chaque membre
 peut supprimer ses propres services.
 
-L'onglet temporaire **Atchô Night** permet aux membres connectés de s'inscrire
-à l'animation puis de choisir un ruban qui révèle un numéro unique entre 1 et
-100. L'attribution se fait dans une transaction serveur pour empêcher les
-doublons, même si plusieurs personnes tirent au même moment. La commission
+La page publique **Atchô Night** présente l'animation et permet à chacun de
+rejoindre ou créer un compte pour participer. Les membres inscrits accèdent
+ensuite au tirage depuis leur espace membre et choisissent un ruban qui révèle
+un numéro unique entre 1 et 100. L'attribution se fait dans une transaction
+serveur pour empêcher les doublons, même si plusieurs personnes tirent au même
+moment. La commission
 voit la liste des inscrits; seuls les comptes admin voient les numéros tirés,
 les contacts et la réserve de numéros restants. Les documents de participation
 sont inaccessibles directement depuis le navigateur et passent par
-`/api/animation`. Après l'événement, retirez l'entrée **Atchô Night** de la
-navigation si l'animation n'est plus utilisée.
+`/api/animation`. Après l'événement, retirez la page publique et les entrées
+**Atchô Night** des navigations si l'animation n'est plus utilisée.
 
 Les membres de la commission renseignent leur nom, leur rôle, leur numéro de
 contact et téléversent leur portrait dans **Tableau de bord → Écoute**. Ces
