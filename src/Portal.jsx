@@ -71,7 +71,7 @@ const tabs = [
   { id: "accueil", label: "Accueil", icon: "⌂" },
   { id: "entraide", label: "Entraide", icon: "♡" },
   { id: "services", label: "Services étudiants", icon: "✦" },
-  { id: "animation", label: "Atchô Night", icon: "✧" },
+  { id: "animation", label: "Atchô Night", icon: "◉" },
   { id: "ecoute", label: "Écoute", icon: "◌" },
   { id: "messagerie", label: "Messagerie", icon: "✉" },
   { id: "espace", label: "Mon espace", icon: "▣" },
@@ -1058,24 +1058,31 @@ export function PublicPortal({
       {page === "/atcho-night" && (
         <section className="public-section public-route-content atcho-public-page">
           <div className="atcho-hero">
-            <p className="eyebrow">Une soirée · une surprise</p>
-            <h1>Atchô Night</h1>
-            <p>Inscris-toi à l’animation, choisis l’un des trois rubans et découvre ton numéro unique entre 1 et 100.</p>
-            <div className="public-event-actions">
-              <button className="button button-primary" onClick={animationJoinAction} type="button">
-                Je veux participer
-              </button>
-              {!isAuthenticated && (
-                <button className="public-outline-button" onClick={() => onLogin("/dashboard/animation")} type="button">
-                  J’ai déjà un compte
+            <img
+              alt="Affiche officielle de la soirée Atchô Night"
+              className="atcho-poster"
+              src="/atcho-night-affiche.jpg"
+            />
+            <div className="atcho-hero-copy">
+              <p className="eyebrow">Une soirée · une surprise</p>
+              <h1>Atchô Night</h1>
+              <p>Inscris-toi à l’animation, choisis l’un des trois rubans et découvre ton numéro unique entre 1 et 100.</p>
+              <div className="public-event-actions">
+                <button className="button button-primary" onClick={animationJoinAction} type="button">
+                  Je veux participer
                 </button>
-              )}
+                {!isAuthenticated && (
+                  <button className="public-outline-button" onClick={() => onLogin("/dashboard/animation")} type="button">
+                    J’ai déjà un compte
+                  </button>
+                )}
+              </div>
+              <small>Une seule participation par compte. L’inscription nécessite un compte AEBB.</small>
             </div>
-            <small>Une seule participation par compte. L’inscription nécessite un compte AEBB.</small>
           </div>
           <div className="public-feature-row">
             <article><span aria-hidden="true">①</span><h2>Inscris-toi</h2><p>Connecte-toi ou crée un compte, puis confirme ta participation.</p></article>
-            <article><span aria-hidden="true">✦</span><h2>Choisis un ruban</h2><p>Trois rubans, chacun révélant un numéro encore disponible.</p></article>
+            <article><span aria-hidden="true">②</span><h2>Choisis un ruban</h2><p>Trois rubans, chacun révélant un numéro encore disponible.</p></article>
             <article><span aria-hidden="true">100</span><h2>Un numéro unique</h2><p>Chaque numéro de 1 à 100 ne peut être tiré qu’une seule fois.</p></article>
           </div>
         </section>
@@ -4307,11 +4314,16 @@ export default function Portal({
     return (
       <div className="page-content atcho-page">
         <section className="atcho-hero">
-          <p className="eyebrow">Une soirée · une surprise</p>
-          <h1>Atchô Night</h1>
-          <p>Inscris-toi à l’animation, choisis un ruban… et découvre le numéro qui te portera chance.</p>
-          <span className="atcho-sparkle atcho-sparkle-one" aria-hidden="true">✦</span>
-          <span className="atcho-sparkle atcho-sparkle-two" aria-hidden="true">✧</span>
+          <img
+            alt="Affiche officielle de la soirée Atchô Night"
+            className="atcho-poster"
+            src="/atcho-night-affiche.jpg"
+          />
+          <div className="atcho-hero-copy">
+            <p className="eyebrow">Une soirée · une surprise</p>
+            <h1>Atchô Night</h1>
+            <p>Inscris-toi à l’animation, choisis un ruban… et découvre le numéro qui te portera chance.</p>
+          </div>
         </section>
 
         {animationError && <FormError>{animationError}</FormError>}
@@ -4322,7 +4334,6 @@ export default function Portal({
           <section className="card atcho-card">
             {!animationParticipant ? (
               <div className="atcho-register">
-                <span className="atcho-medallion" aria-hidden="true">✦</span>
                 <h2>Tu veux participer ?</h2>
                 <p>Confirme ton inscription. Ensuite, tu pourras choisir un ruban et tirer un numéro unique entre 1 et 100.</p>
                 <button className="button button-primary" disabled={animationBusy} onClick={registerForAnimation} type="button">
