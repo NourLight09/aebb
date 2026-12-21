@@ -690,5 +690,9 @@ service cloud.firestore {
       allow delete: if isCommission()
         || (signedIn() && resource.data.userId == request.auth.uid);
     }
+
+    match /animations/{animationId}/{document=**} {
+      allow read, write: if false;
+    }
   }
 }

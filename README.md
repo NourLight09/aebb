@@ -25,6 +25,16 @@ par courriel est envoyée à la commission; une fois publié, le nom et le numé
 de contact du prestataire sont visibles sur la fiche publique. Chaque membre
 peut supprimer ses propres services.
 
+L'onglet temporaire **Atchô Night** permet aux membres connectés de s'inscrire
+à l'animation puis de choisir un ruban qui révèle un numéro unique entre 1 et
+100. L'attribution se fait dans une transaction serveur pour empêcher les
+doublons, même si plusieurs personnes tirent au même moment. La commission
+voit la liste des inscrits; seuls les comptes admin voient les numéros tirés,
+les contacts et la réserve de numéros restants. Les documents de participation
+sont inaccessibles directement depuis le navigateur et passent par
+`/api/animation`. Après l'événement, retirez l'entrée **Atchô Night** de la
+navigation si l'animation n'est plus utilisée.
+
 Les membres de la commission renseignent leur nom, leur rôle, leur numéro de
 contact et téléversent leur portrait dans **Tableau de bord → Écoute**. Ces
 coordonnées et photos sont affichées publiquement sur `/ecoute`.

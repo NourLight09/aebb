@@ -71,6 +71,7 @@ const tabs = [
   { id: "accueil", label: "Accueil", icon: "⌂" },
   { id: "entraide", label: "Entraide", icon: "♡" },
   { id: "services", label: "Services étudiants", icon: "✦" },
+  { id: "animation", label: "Atchô Night", icon: "✧" },
   { id: "ecoute", label: "Écoute", icon: "◌" },
   { id: "messagerie", label: "Messagerie", icon: "✉" },
   { id: "espace", label: "Mon espace", icon: "▣" },
@@ -1226,6 +1227,14 @@ export default function Portal({
   const [directoryLoading, setDirectoryLoading] = useState(false);
   const [actionError, setActionError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
+  const [animationParticipant, setAnimationParticipant] = useState(null);
+  const [animationParticipants, setAnimationParticipants] = useState([]);
+  const [animationAvailableNumbers, setAnimationAvailableNumbers] = useState([]);
+  const [animationLoading, setAnimationLoading] = useState(false);
+  const [animationBusy, setAnimationBusy] = useState(false);
+  const [animationError, setAnimationError] = useState("");
+  const [animationNotice, setAnimationNotice] = useState("");
+  const [selectedRibbon, setSelectedRibbon] = useState(null);
   const [announcementType, setAnnouncementType] = useState("all");
   const [directoryTypeFilter, setDirectoryTypeFilter] = useState("all");
   const [announcementImageFile, setAnnouncementImageFile] = useState(null);
@@ -1314,6 +1323,23 @@ export default function Portal({
       nom: profile.nom || "",
     });
   }, [profile.prenom, profile.nom]);
+
+  useEffect(() => {
+    if (activeTab !== "animation") return undefined;
+    let active = true;
+    setAnimationLoading(true);
+    setAnimationError("");
+    loadAnimationOverview()
+      .catch((error) => {
+        if (active) setAnimationError(errorText(error));
+      })
+      .finally(() => {
+        if (active) setAnimationLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, isPrivileged, user.uid]);
 
   useEffect(() => {
     if (activeTab !== "messagerie") setMobileChatOpen(false);
@@ -1895,6 +1921,111 @@ export default function Portal({
     const result = await response.json().catch(() => null);
     if (!response.ok || result?.sent !== true) {
       throw new Error(result?.error || "Le courriel de notification n’a pas pu être envoyé.");
+    }
+  }
+
+  async function requestAnimation(action, ribbon) {
+    const response = await fetch("/api/animation", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${await user.getIdToken()}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ action, ...(ribbon ? { ribbon } : {}) }),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(result?.error || "Impossible de charger l’animation Atchô Night.");
+    }
+    return result;
+  }
+
+  async function loadAnimationOverview() {
+    const result = await requestAnimation("overview");
+    if (isPrivileged) {
+      setAnimationParticipant(result.participant || null);
+      setAnimationParticipants(result.participants || []);
+      setAnimationAvailableNumbers(result.availableNumbers || []);
+    } else {
+      setAnimationParticipant(result.participant || null);
+    }
+  }
+
+  async function refreshAnimationOverview() {
+    setAnimationLoading(true);
+    setAnimationError("");
+    try {
+      await loadAnimationOverview();
+    } catch (error) {
+      setAnimationError(errorText(error));
+    } finally {
+      setAnimationLoading(false);
+    }
+  }
+
+  function downloadAnimationParticipants() {
+    if (!isAdmin || animationParticipants.length === 0) return;
+    const csvCell = (value) => {
+      const text = String(value ?? "");
+      const safeText = /^[=+\-@]/.test(text) ? `'${text}` : text;
+      return `"${safeText.replace(/"/g, '""')}"`;
+    };
+    const rows = [
+      ["Nom", "Téléphone", "Numéro tiré", "Ruban", "Inscrit le"],
+      ...animationParticipants.map((participant) => [
+        participant.displayName,
+        participant.telephone || "",
+        Number.isInteger(participant.number) ? participant.number : "",
+        Number.isInteger(participant.ribbon) ? participant.ribbon : "",
+        participant.registeredAt
+          ? new Date(participant.registeredAt).toLocaleString("fr-FR")
+          : "",
+      ]),
+    ];
+    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(";")).join("\r\n")}`;
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "participants-atcho-night.csv";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function registerForAnimation() {
+    setAnimationError("");
+    setAnimationNotice("");
+    setAnimationBusy(true);
+    try {
+      const result = await requestAnimation("register");
+      setAnimationParticipant(result.participant);
+      setAnimationNotice("Tu es inscrit·e ! Choisis l’un des trois rubans pour découvrir ton numéro.");
+    } catch (error) {
+      setAnimationError(errorText(error));
+    } finally {
+      setAnimationBusy(false);
+    }
+  }
+
+  async function drawAnimationNumber(ribbon) {
+    if (animationParticipant?.number) return;
+    setAnimationError("");
+    setAnimationNotice("");
+    setSelectedRibbon(ribbon);
+    setAnimationBusy(true);
+    try {
+      const result = await requestAnimation("draw", ribbon);
+      setAnimationParticipant(result.participant);
+      setAnimationNotice("Ton numéro est enregistré. Il ne pourra pas être attribué à une autre personne.");
+      if (isPrivileged) {
+        const overview = await requestAnimation("overview");
+        setAnimationParticipants(overview.participants || []);
+        setAnimationAvailableNumbers(overview.availableNumbers || []);
+      }
+    } catch (error) {
+      setAnimationError(errorText(error));
+    } finally {
+      setAnimationBusy(false);
+      setSelectedRibbon(null);
     }
   }
 
@@ -4125,6 +4256,130 @@ export default function Portal({
     );
   }
 
+  function renderAnimation() {
+    const drawnCount = animationParticipants.filter((participant) => Number.isInteger(participant.number)).length;
+    const registeredCount = animationParticipants.length;
+    const ribbons = [
+      { id: 1, name: "Ruban doré", color: "gold" },
+      { id: 2, name: "Ruban émeraude", color: "green" },
+      { id: 3, name: "Ruban grenat", color: "red" },
+    ];
+
+    return (
+      <div className="page-content atcho-page">
+        <section className="atcho-hero">
+          <p className="eyebrow">Une soirée · une surprise</p>
+          <h1>Atchô Night</h1>
+          <p>Inscris-toi à l’animation, choisis un ruban… et découvre le numéro qui te portera chance.</p>
+          <span className="atcho-sparkle atcho-sparkle-one" aria-hidden="true">✦</span>
+          <span className="atcho-sparkle atcho-sparkle-two" aria-hidden="true">✧</span>
+        </section>
+
+        {animationError && <FormError>{animationError}</FormError>}
+        {animationNotice && <p className="success-message atcho-notice" role="status">{animationNotice}</p>}
+        {animationLoading ? (
+          <section className="card atcho-card"><p className="muted">Préparation de l’animation…</p></section>
+        ) : (
+          <section className="card atcho-card">
+            {!animationParticipant ? (
+              <div className="atcho-register">
+                <span className="atcho-medallion" aria-hidden="true">✦</span>
+                <h2>Tu veux participer ?</h2>
+                <p>Confirme ton inscription. Ensuite, tu pourras choisir un ruban et tirer un numéro unique entre 1 et 100.</p>
+                <button className="button button-primary" disabled={animationBusy} onClick={registerForAnimation} type="button">
+                  {animationBusy ? "Inscription…" : "Je m’inscris à l’animation"}
+                </button>
+                <small>Une seule participation par compte. Le numéro tiré ne pourra pas être repris.</small>
+              </div>
+            ) : Number.isInteger(animationParticipant.number) ? (
+              <div className="atcho-result">
+                <p className="eyebrow">Ton ruban a révélé</p>
+                <div className={`atcho-number ${animationParticipant.ribbon ? `ribbon-${animationParticipant.ribbon}` : ""}`}>
+                  {animationParticipant.number}
+                </div>
+                <h2>Bonne chance pour Atchô Night !</h2>
+                <p>Ton numéro est bien réservé. Tu ne peux pas en tirer un second.</p>
+              </div>
+            ) : (
+              <div className="atcho-draw">
+                <p className="eyebrow">Choisis ton ruban</p>
+                <h2>Lequel va révéler ton numéro ?</h2>
+                <p>Chaque ruban cache un numéro encore disponible. À toi de jouer !</p>
+                <div className="atcho-ribbons">
+                  {ribbons.map((ribbon) => (
+                    <button
+                      aria-label={`Choisir le ${ribbon.name}`}
+                      className={`atcho-ribbon ${ribbon.color} ${selectedRibbon === ribbon.id ? "is-picked" : ""}`}
+                      disabled={animationBusy}
+                      key={ribbon.id}
+                      onClick={() => drawAnimationNumber(ribbon.id)}
+                      type="button"
+                    >
+                      <span className="ribbon-loop" aria-hidden="true" />
+                      <span className="ribbon-knot" aria-hidden="true" />
+                      <span className="ribbon-tail" aria-hidden="true" />
+                      <span className="ribbon-label">{animationBusy && selectedRibbon === ribbon.id ? "Ouverture…" : ribbon.name}</span>
+                    </button>
+                  ))}
+                </div>
+                <small>Le tirage est définitif. Un numéro ne peut être attribué qu’une seule fois.</small>
+              </div>
+            )}
+          </section>
+        )}
+
+        {isPrivileged && (
+          <section className="card atcho-admin">
+            <div className="space-section-heading">
+              <div>
+                <p className="eyebrow">Suivi réservé</p>
+                <h2>Participants à l’animation</h2>
+                <p className="muted">
+                  {registeredCount} inscrit(s) · {drawnCount} numéro(s) tiré(s)
+                  {isAdmin ? ` · ${animationAvailableNumbers.length} numéro(s) encore disponibles` : ""}
+                </p>
+              </div>
+              <div className="card-actions">
+                <button className="button button-small button-secondary" disabled={animationLoading} onClick={refreshAnimationOverview} type="button">
+                  {animationLoading ? "Actualisation…" : "Actualiser"}
+                </button>
+                {isAdmin && (
+                  <button className="button button-small button-primary" disabled={!animationParticipants.length} onClick={downloadAnimationParticipants} type="button">
+                    Télécharger la liste CSV
+                  </button>
+                )}
+              </div>
+            </div>
+            {animationParticipants.length ? (
+              <div className="atcho-participant-list">
+                {animationParticipants.map((participant) => (
+                  <div className="atcho-participant" key={participant.id}>
+                    <strong>{participant.displayName}</strong>
+                    {isAdmin && participant.telephone && <a href={`tel:${participant.telephone}`}>{participant.telephone}</a>}
+                    <span>{Number.isInteger(participant.number) ? "Numéro attribué" : "Inscrit·e · tirage à faire"}</span>
+                    {isAdmin && Number.isInteger(participant.number) && (
+                      <span className="atcho-admin-number">N° {participant.number} · Ruban {participant.ribbon}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState title="Pas encore de participant" text="Les étudiants inscrits à l’animation apparaîtront ici." />
+            )}
+            {isAdmin && (
+              <div className="atcho-remaining">
+                <h3>Numéros qui n’ont pas encore été tirés</h3>
+                <div className="atcho-number-list">
+                  {animationAvailableNumbers.map((number) => <span key={number}>{number}</span>)}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    );
+  }
+
   function renderHome() {
     const dashboardStats = isAdmin
       ? [
@@ -4152,6 +4407,7 @@ export default function Portal({
     const dashboardActions = isAdmin
       ? [
           { label: "Gérer les rôles et catégories", tab: "admin" },
+          { label: "Atchô Night · participants et tirage", tab: "animation" },
           { label: "Publier ou valider une annonce", tab: "entraide" },
           { label: "Proposer ou valider un service", tab: "services" },
           { label: "Proposer mon aide", tab: "annuaire" },
@@ -4161,6 +4417,7 @@ export default function Portal({
         ]
       : isPrivileged
         ? [
+            { label: "Suivre l’animation Atchô Night", tab: "animation" },
             { label: "Ouvrir les conversations", tab: "messagerie" },
             { label: "Consulter l’annuaire privé", tab: "annuaire" },
             { label: "Consulter les membres", tab: "membres" },
@@ -4168,6 +4425,7 @@ export default function Portal({
             { label: "Proposer ou valider un service", tab: "services" },
           ]
         : [
+            { label: "Participer à Atchô Night", tab: "animation" },
             { label: "Publier une annonce", tab: "entraide" },
             { label: "Proposer un service", tab: "services" },
             { label: "Proposer mon aide", tab: "annuaire" },
@@ -4237,6 +4495,7 @@ export default function Portal({
   function renderContent() {
     if (activeTab === "entraide") return renderAnnouncements();
     if (activeTab === "services") return renderServices();
+    if (activeTab === "animation") return renderAnimation();
     if (activeTab === "ecoute") return renderEcoute();
     if (activeTab === "messagerie") return renderMessages();
     if (activeTab === "espace") return renderMySpace();
